@@ -1,45 +1,49 @@
-import { useCallback, useEffect, useState } from 'react';
-import { clearApiCache, fetchCarts, fetchProducts, fetchUsers } from '../api/client';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useMemo } from 'react';
+import { fetchCarts, fetchProducts, fetchUsers } from '../api/client';
+import { queryKeys } from '../api/queryClient';
 import { buildOrderLines } from '../utils/transform';
 
-/** Loads all three endpoints in parallel and joins them into order lines. */
+/**
+ * Loads carts, users and products as three cached queries that run in
+ * parallel, then joins them into order lines once all three have arrived.
+ */
 export function useDashboardData() {
-  const [state, setState] = useState({
-    status: 'loading',
-    lines: null,
-    error: null,
-    updatedAt: null,
+  const queryClient = useQueryClient();
+
+  const [carts, users, products] = useQueries({
+    queries: [
+      { queryKey: queryKeys.carts, queryFn: fetchCarts },
+      { queryKey: queryKeys.users, queryFn: fetchUsers },
+      { queryKey: queryKeys.products, queryFn: fetchProducts },
+    ],
   });
-  const [reloadKey, setReloadKey] = useState(0);
 
-  useEffect(() => {
-    let ignore = false;
-    setState((previous) => ({ ...previous, status: 'loading', error: null }));
+  // TanStack Query keeps `data` referentially stable between renders
+  // (structural sharing), so this join only runs when a response changes.
+  const lines = useMemo(
+    () =>
+      carts.data && users.data && products.data
+        ? buildOrderLines(carts.data, users.data, products.data)
+        : null,
+    [carts.data, users.data, products.data],
+  );
 
-    Promise.all([fetchCarts(), fetchUsers(), fetchProducts()])
-      .then(([carts, users, products]) => {
-        if (ignore) return;
-        setState({
-          status: 'success',
-          lines: buildOrderLines(carts, users, products),
-          error: null,
-          updatedAt: new Date(),
-        });
-      })
-      .catch((error) => {
-        if (ignore) return;
-        setState((previous) => ({ ...previous, status: 'error', error }));
-      });
+  const results = [carts, users, products];
+  const error = results.find((result) => result.error)?.error ?? null;
+  const updatedAt = lines ? new Date(Math.max(...results.map((result) => result.dataUpdatedAt))) : null;
 
-    return () => {
-      ignore = true;
-    };
-  }, [reloadKey]);
+  const reload = useCallback(
+    () => queryClient.invalidateQueries({ queryKey: queryKeys.rest }),
+    [queryClient],
+  );
 
-  const reload = useCallback(() => {
-    clearApiCache();
-    setReloadKey((key) => key + 1);
-  }, []);
-
-  return { ...state, reload };
+  return {
+    status: lines ? 'success' : error ? 'error' : 'loading',
+    isFetching: results.some((result) => result.isFetching),
+    lines,
+    error,
+    updatedAt,
+    reload,
+  };
 }

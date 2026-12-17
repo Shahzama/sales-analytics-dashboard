@@ -2,17 +2,13 @@ import { memo } from 'react';
 
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 
-function Header({ updatedAt, loading, onRefresh }) {
+function Header({ eyebrow, title, subtitle, updatedAt, loading, onRefresh }) {
   return (
     <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p className="text-sm font-medium text-indigo-600">Analytics</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">
-          Sales Performance Dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Revenue, orders and customer insights from live REST API data.
-        </p>
+        <p className="text-sm font-medium text-indigo-600">{eyebrow}</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
       </div>
 
       <div className="flex items-center gap-3">

@@ -20,10 +20,10 @@ export function DashboardSkeleton() {
   );
 }
 
-export function ErrorState({ error, onRetry }) {
+export function ErrorState({ title = "Couldn't load dashboard data", error, onRetry }) {
   return (
     <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-8 text-center">
-      <h2 className="text-lg font-semibold text-rose-900">Couldn't load dashboard data</h2>
+      <h2 className="text-lg font-semibold text-rose-900">{title}</h2>
       <p className="mt-1 text-sm text-rose-700">{error?.message ?? 'Something went wrong.'}</p>
       <button
         type="button"

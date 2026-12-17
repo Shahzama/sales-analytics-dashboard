@@ -1,14 +1,19 @@
 # Sales Analytics Dashboard
 
-An interactive sales analytics dashboard built with **React**, **Chart.js** and **Tailwind CSS**. It pulls raw data from three REST endpoints (products, carts and users), joins it into a single analytics model, and presents KPIs, trends and breakdowns that update instantly as you filter.
+An interactive analytics dashboard built with **React**, **TanStack Query**, **Chart.js** and **Tailwind CSS**. It has two views:
 
-**🔗 Live demo: [sales-analytics-dashboard-plum.vercel.app](https://sales-analytics-dashboard-plum.vercel.app)**
+- **Sales** (REST): pulls products, carts and users from three REST endpoints, joins them into one analytics model, and shows KPIs, trends and breakdowns that update instantly as you filter.
+- **Global Markets** (GraphQL): explores countries, currencies and languages by continent from a public GraphQL API.
+
+**🔗 Live demo: [sales-analytics-dashboard-plum.vercel.app](https://sales-analytics-dashboard-plum.vercel.app)** · [Global Markets view](https://sales-analytics-dashboard-plum.vercel.app/#markets)
 
 ![Sales analytics dashboard showing KPI cards, revenue trend, age-group doughnut, category and region charts, and a top products table](docs/screenshot.png)
 
 ## Features
 
-- **Live REST data:** fetches products, carts and users from the [DummyJSON](https://dummyjson.com) API in parallel, then joins them in the client.
+### Sales view (REST)
+
+- **Live REST data:** fetches products, carts and users from the [DummyJSON](https://dummyjson.com) API as three parallel, cached queries, then joins them in the client.
 - **KPI cards:** net revenue, orders, average order value, units sold, discount rate and unique customers.
 - **Four Chart.js visualisations:**
   - monthly revenue vs. orders (dual-axis line chart)
@@ -17,8 +22,37 @@ An interactive sales analytics dashboard built with **React**, **Chart.js** and 
   - top regions by revenue (bar chart)
 - **Global filters:** category, region (US state) and customer gender. Every chart, KPI and the table update together.
 - **Top products table:** debounced search, sortable columns and pagination.
-- **Loading, error and empty states:** skeleton placeholders, a retry button, and a "clear filters" prompt when nothing matches.
-- **Responsive and accessible:** works from mobile to desktop; uses labelled form controls, `aria-sort` on table headers, `role="img"` + labels on charts, and visible focus rings.
+
+### Global Markets view (GraphQL)
+
+- **Live GraphQL data** from the public [Countries GraphQL API](https://github.com/trevorblades/countries), queried with [`graphql-request`](https://github.com/jasonkuhrt/graphql-request).
+- **Continent picker:** each continent is fetched with a variables-based query (`countries(filter: { continent: { eq: $continent } })`) and cached under its own key. Switching back to a continent you already viewed is instant and makes no network request.
+- **Prefetch on hover:** hovering or focusing a continent starts loading it before you click.
+- **KPIs and chart:** number of countries, distinct currencies, official languages, and a bar chart of the most common official languages.
+- **Country details:** selecting a country runs a second, separate query (`country(code: $code)`) for its native name, capital, currency, calling code, languages, states and nearest AWS region.
+- **Search** across country name, capital and currency.
+
+### Both views
+
+- **Loading, error and empty states:** skeleton placeholders, retry buttons, and clear messages when nothing matches.
+- **Shareable tabs:** each view has its own URL (`#sales`, `#markets`).
+- **Responsive and accessible:** works from mobile to desktop; uses labelled controls, `aria-pressed`/`aria-sort`, `role="img"` + labels on charts, and visible focus rings.
+
+## Data fetching with TanStack Query
+
+All server data goes through [TanStack Query](https://tanstack.com/query) (`@tanstack/react-query` v5). Components never call `fetch` directly.
+
+| What | Where | How |
+|---|---|---|
+| Shared cache settings | `api/queryClient.js` | `staleTime` 5 min (no refetch on remount or tab switch), `gcTime` 30 min, 2 retries, no refetch on window focus. |
+| Central query keys | `api/queryClient.js` | Grouped keys (`['rest', …]`, `['graphql', …]`) so one call can refresh a whole view. |
+| Parallel REST queries | `hooks/useDashboardData.js` | `useQueries` runs carts, users and products in parallel; the join runs once all three arrive, memoised on the cached data. |
+| Refresh button | both views | `queryClient.invalidateQueries({ queryKey })` refetches only that view's data. |
+| Loading vs. refreshing | both views | `isPending` shows skeletons on first load; `isFetching` only spins the refresh button, so cached data stays on screen. |
+| Smooth continent switching | `hooks/useCountries.js` | `placeholderData: keepPreviousData` keeps the old list (dimmed) while the next continent loads. |
+| Dependent query | `hooks/useCountries.js` | `useCountry` only runs once a country is selected (`enabled`). |
+| Prefetching | `hooks/useCountries.js` | `queryClient.prefetchQuery` on hover/focus. |
+| Request cancellation | `api/client.js`, `api/countries.js` | The query's `AbortSignal` is passed to `fetch` and `graphql-request`, so abandoned requests are cancelled. |
 
 ## Performance: trimming unnecessary re-renders
 
@@ -26,19 +60,19 @@ The aim was to only re-render a component when the data it shows actually change
 
 | Technique | Where | Effect |
 |---|---|---|
-| `useMemo` per aggregation | `App.jsx` | KPIs, monthly trend, category/region/age totals and product summaries each recompute only when their input changes. |
-| `React.memo` on every chart, KPI card, filter bar and the table | `components/` | Components skip rendering when their props are the same. |
-| `useCallback` for handlers | `App.jsx`, `useDashboardData.js` | Stable function references keep memoised children from re-rendering. |
+| `useMemo` per aggregation | `views/` | KPIs, trends, totals and summaries each recompute only when their input changes. |
+| `React.memo` on charts, KPI cards, filter bar, table and detail panel | `components/` | Components skip rendering when their props are the same. |
+| `useCallback` for handlers | `views/`, `hooks/` | Stable function references keep memoised children from re-rendering. |
 | Chart options defined at module level | `components/charts/*` | Chart.js receives the same options object every time, so it avoids full chart updates. |
-| Search state kept inside the table and debounced (250 ms) | `TopProductsTable.jsx` | Typing re-renders only the table, never the charts or KPIs. |
-| Request cache that stores the promise | `api/client.js` | React StrictMode's double effects and remounts don't send duplicate network requests. |
+| Search state kept local and debounced (250 ms) | `TopProductsTable.jsx`, `GlobalMarkets.jsx` | Typing re-renders only the list being searched, never the charts or KPIs. |
+| Code splitting with `React.lazy` | `App.jsx` | The GraphQL view and `graphql-request` download only when that tab is opened. |
 | Tree-shaken Chart.js registration | `chartSetup.js` | Registers only the chart elements actually used, instead of `chart.js/auto`. |
 
 To verify, open React DevTools → Profiler, enable "Highlight updates when components render", and type in the product search. Only the table highlights.
 
 ## Tech stack
 
-React 19 · Vite 6 · Chart.js 4 + react-chartjs-2 · Tailwind CSS 4 · Fetch API
+React 19 · TanStack Query 5 · graphql-request 7 · Vite 6 · Chart.js 4 + react-chartjs-2 · Tailwind CSS 4
 
 ## Getting started
 
@@ -49,27 +83,35 @@ npm run build      # production build in dist/
 npm run preview    # serve the production build
 ```
 
-Optional: copy `.env.example` to `.env` and point `VITE_API_BASE_URL` at another API with the same shape.
+Optional: copy `.env.example` to `.env` to point the app at other APIs with the same shape (`VITE_API_BASE_URL`, `VITE_COUNTRIES_API_URL`).
 
 ## Project structure
 
 ```
 src/
-├── api/client.js              # fetch wrapper + request cache
+├── api/
+│   ├── client.js              # REST fetchers (DummyJSON)
+│   ├── countries.js           # GraphQL client + queries (Countries API)
+│   └── queryClient.js         # TanStack Query client and query keys
 ├── hooks/
-│   ├── useDashboardData.js    # parallel loading, error handling, refresh
+│   ├── useDashboardData.js    # parallel REST queries + join
+│   ├── useCountries.js        # continent, countries, country detail, prefetch
 │   └── useDebouncedValue.js
+├── views/
+│   ├── SalesDashboard.jsx     # REST view
+│   └── GlobalMarkets.jsx      # GraphQL view (lazy-loaded)
+├── components/
+│   ├── charts/                # RevenueTrend, CategoryBar, AudienceDoughnut, RegionBar, LanguagesBar
+│   ├── CountryDetail.jsx
+│   ├── FilterBar.jsx, KpiCard.jsx, ChartCard.jsx, Header.jsx
+│   ├── TopProductsTable.jsx
+│   └── StatusViews.jsx        # skeleton / error / empty states
 ├── utils/
 │   ├── transform.js           # pure join/filter/aggregate functions
 │   ├── format.js              # Intl currency/number/percent formatters
 │   └── colors.js
-├── components/
-│   ├── charts/                # RevenueTrend, CategoryBar, AudienceDoughnut, RegionBar
-│   ├── FilterBar.jsx, KpiCard.jsx, ChartCard.jsx
-│   ├── TopProductsTable.jsx
-│   └── StatusViews.jsx        # skeleton / error / empty states
 ├── chartSetup.js
-└── App.jsx
+└── App.jsx                    # tabs + routing by URL hash
 ```
 
 ## Data notes
