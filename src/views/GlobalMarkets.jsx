@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import ChartCard from '../components/ChartCard';
 import LanguagesBarChart from '../components/charts/LanguagesBarChart';
 import CountryDetail from '../components/CountryDetail';
+import Flag from '../components/Flag';
 import Header from '../components/Header';
 import KpiCard from '../components/KpiCard';
 import { ErrorState } from '../components/StatusViews';
@@ -242,9 +243,7 @@ export default function GlobalMarkets() {
                             : 'border-slate-200 hover:border-indigo-300 hover:bg-slate-50'
                         }`}
                       >
-                        <span aria-hidden="true" className="text-2xl leading-none">
-                          {country.emoji}
-                        </span>
+                        <Flag code={country.code} />
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-medium text-slate-900">{country.name}</span>
                           <span className="block truncate text-xs text-slate-500">

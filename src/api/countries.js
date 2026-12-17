@@ -21,7 +21,6 @@ const COUNTRIES_BY_CONTINENT_QUERY = gql`
       name
       capital
       currency
-      emoji
       languages {
         code
         name
@@ -39,7 +38,6 @@ const COUNTRY_DETAIL_QUERY = gql`
       capital
       currency
       phone
-      emoji
       awsRegion
       continent {
         name

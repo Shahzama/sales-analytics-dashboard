@@ -1,5 +1,6 @@
 import { memo } from 'react';
 import { useCountry } from '../hooks/useCountries';
+import Flag from './Flag';
 
 const MAX_STATES = 6;
 
@@ -57,9 +58,7 @@ function CountryDetail({ code }) {
       {code && country && (
         <div className={isFetching ? 'opacity-70' : ''}>
           <div className="mb-3 flex items-center gap-3">
-            <span aria-hidden="true" className="text-4xl leading-none">
-              {country.emoji}
-            </span>
+            <Flag code={country.code} size="lg" />
             <div>
               <p className="text-lg font-semibold text-slate-900">{country.name}</p>
               {country.native !== country.name && <p className="text-sm text-slate-500">{country.native}</p>}

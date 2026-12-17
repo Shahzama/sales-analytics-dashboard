@@ -31,6 +31,9 @@ An interactive analytics dashboard built with **React**, **TanStack Query**, **C
 - **KPIs and chart:** number of countries, distinct currencies, official languages, and a bar chart of the most common official languages.
 - **Country details:** selecting a country runs a second, separate query (`country(code: $code)`) for its native name, capital, currency, calling code, languages, states and nearest AWS region.
 - **Search** across country name, capital and currency.
+- **Flags as images** from [flagcdn.com](https://flagcdn.com), because Windows doesn't render flag emojis.
+
+![Global Markets view showing a continent picker, KPI cards, a languages bar chart, a country details panel and a grid of countries with flags](docs/global-markets.png)
 
 ### Both views
 
