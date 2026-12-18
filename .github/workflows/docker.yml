@@ -1,0 +1,48 @@
+name: Docker
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build the image and wait until the container is healthy
+        run: docker compose up --build --detach --wait --wait-timeout 60
+
+      - name: Test the running container
+        run: |
+          set -euo pipefail
+          url=http://localhost:8080
+
+          page=$(curl -fsS "$url/")
+          grep -q '<div id="root">' <<< "$page"
+
+          script=$(grep -oE '/assets/index-[^"]+\.js' <<< "$page" | head -n 1)
+          curl -fsS -o /dev/null "$url$script"
+
+          headers=$(curl -fsSI "$url$script")
+          grep -qi 'cache-control: max-age=31536000' <<< "$headers"
+          grep -qi 'x-content-type-options: nosniff' <<< "$headers"
+
+          headers=$(curl -fsSI "$url/")
+          grep -qi 'cache-control: no-cache' <<< "$headers"
+
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$url/assets/missing.js")
+          test "$status" = 404
+
+          uid=$(docker compose exec -T dashboard id -u)
+          test "$uid" != 0
+          echo "Container serves the site correctly as uid $uid"
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs

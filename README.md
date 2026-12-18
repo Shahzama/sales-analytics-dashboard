@@ -75,7 +75,7 @@ To verify, open React DevTools → Profiler, enable "Highlight updates when comp
 
 ## Tech stack
 
-React 19 · TanStack Query 5 · graphql-request 7 · Vite 6 · Chart.js 4 + react-chartjs-2 · Tailwind CSS 4
+React 19 · TanStack Query 5 · graphql-request 7 · Vite 6 · Chart.js 4 + react-chartjs-2 · Tailwind CSS 4 · Docker + nginx
 
 ## Getting started
 
@@ -87,6 +87,38 @@ npm run preview    # serve the production build
 ```
 
 Optional: copy `.env.example` to `.env` to point the app at other APIs with the same shape (`VITE_API_BASE_URL`, `VITE_COUNTRIES_API_URL`).
+
+## Run with Docker
+
+You only need [Docker](https://docs.docker.com/get-docker/); Node isn't required on your machine.
+
+```bash
+docker compose up --build      # http://localhost:8080
+docker compose down            # stop and remove the container
+```
+
+Or without Compose:
+
+```bash
+docker build -t sales-analytics-dashboard .
+docker run --rm -p 8080:8080 sales-analytics-dashboard
+```
+
+How the image works:
+
+- **Multi-stage build:** Node 24 installs dependencies and builds the site; only the built files are copied into the final nginx image, so it contains no Node, source code or `node_modules`.
+- **Non-root:** nginx runs as an unprivileged user on port 8080.
+- **Caching:** hashed files in `/assets` are cached for a year; `index.html` is always revalidated.
+- **Health check:** Docker polls the page every 30 seconds and reports the container's health.
+- **Tested in CI:** a [GitHub Actions workflow](.github/workflows/docker.yml) builds the image, starts the container and checks its responses on every push.
+
+Vite writes the API URLs into the bundle, so they are set when the image is **built**, not when it runs:
+
+```bash
+docker build --build-arg VITE_API_BASE_URL=https://api.example.com -t sales-analytics-dashboard .
+```
+
+With Compose, set `VITE_API_BASE_URL` or `VITE_COUNTRIES_API_URL` in `.env` and rebuild.
 
 ## Project structure
 
